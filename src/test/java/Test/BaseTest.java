@@ -38,37 +38,27 @@ public class BaseTest {
     @AfterSuite(alwaysRun = true)
     public void stopSeleniumGrid() throws Exception {
         SeleniumGridManager.stopGrid();
-
-
         ExtentReportManager.flushReport();
     }
 
     @Parameters("browser")
-    @BeforeMethod(alwaysRun = true)
-    public void setup(@Optional("chrome") String browser, Method method) throws MalformedURLException {
+    @BeforeClass(alwaysRun = true)
+    public void setupClass(@Optional("chrome") String browser) throws MalformedURLException {
         browserName.set(browser);
-
-
-        ExtentReportManager.createTest(method.getName());
-        ExtentReportManager.getTest().info("Launching test on browser: " + browser);
-
 
         WebDriver remoteDriver;
         URL gridUrl = new URL("http://localhost:4444/");
 
         switch (browser.toLowerCase()) {
             case "firefox":
-                FirefoxOptions firefoxOptions = new FirefoxOptions();
-                remoteDriver = new RemoteWebDriver(gridUrl, firefoxOptions);
+                remoteDriver = new RemoteWebDriver(gridUrl, new FirefoxOptions());
                 break;
             case "edge":
-                EdgeOptions edgeOptions = new EdgeOptions();
-                remoteDriver = new RemoteWebDriver(gridUrl, edgeOptions);
+                remoteDriver = new RemoteWebDriver(gridUrl, new EdgeOptions());
                 break;
             case "chrome":
             default:
-                ChromeOptions chromeOptions = new ChromeOptions();
-                remoteDriver = new RemoteWebDriver(gridUrl, chromeOptions);
+                remoteDriver = new RemoteWebDriver(gridUrl, new ChromeOptions());
                 break;
         }
 
@@ -78,10 +68,24 @@ public class BaseTest {
         getDriver().manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
     }
 
-    @AfterMethod(alwaysRun = true)
-    public void tearDown(ITestResult result) {
-        String methodName = result.getMethod().getMethodName();
 
+    @AfterClass(alwaysRun = true)
+    public void tearDownClass() {
+        if (getDriver() != null) {
+            getDriver().quit();
+            driver.remove();
+        }
+    }
+
+    @BeforeMethod(alwaysRun = true)
+    public void startReport(Method method) {
+        ExtentReportManager.createTest(method.getName());
+        ExtentReportManager.getTest().info("Starting test: " + method.getName());
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void endReport(ITestResult result) {
+        String methodName = result.getMethod().getMethodName();
 
         switch (result.getStatus()) {
             case ITestResult.SUCCESS:
@@ -95,13 +99,6 @@ public class BaseTest {
                 ExtentReportManager.getTest().log(Status.SKIP, "Test Skipped: " + methodName);
                 break;
         }
-
-
-        if (getDriver() != null) {
-            getDriver().quit();
-            driver.remove();
-        }
-
 
         ExtentReportManager.unload();
     }
